@@ -1,0 +1,8 @@
+# One entry per line. "!" marks out-of-scope entries; "#" starts a comment.
+*.example.com
+example.com
+https://api.example.org/v2
+203.0.113.0/28
+
+!status.example.com      # third-party status page
+!*.legacy.example.com

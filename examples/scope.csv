@@ -1,0 +1,8 @@
+identifier,asset_type,instruction,eligible_for_bounty,eligible_for_submission,max_severity
+*.example.com,WILDCARD,Any subdomain unless listed as out of scope.,true,true,critical
+example.com,URL,,true,true,critical
+https://api.example.org/v2,URL,Only the v2 API.,true,true,high
+203.0.113.0/28,CIDR,Staging hosts.,false,true,medium
+status.example.com,URL,Third-party status page.,false,false,none
+*.legacy.example.com,WILDCARD,Being retired.,false,false,none
+com.example.android,GOOGLE_PLAY_APP_ID,,true,true,high
