@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -e ".[dev]"
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: pytest -q
+
+  cli:
+    # The installed command, end to end, on the bundled examples.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install .
+      - name: In-scope targets exit 0
+        run: scope-check -s examples/scope.csv https://app.example.com/ example.com 203.0.113.1
+      - name: An out-of-scope target exits 1
+        run: |
+          set +e; scope-check -s examples/scope.txt status.example.com; code=$?; set -e
+          test "$code" -eq 1
+      - name: --filter keeps only in-scope lines
+        run: |
+          printf 'a.example.com\nstatus.example.com\nevil.com\n' \
+            | scope-check -s examples/scope.csv --filter > kept.txt || true
+          test "$(cat kept.txt)" = "a.example.com"
