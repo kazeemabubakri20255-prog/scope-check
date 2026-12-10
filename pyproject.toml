@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "scope-check"
-version = "0.1.0"
+version = "0.2.0"
 description = "Check whether a URL, host or IP is in a bug bounty program's scope before you test it."
 readme = "README.md"
 license = "MIT"
