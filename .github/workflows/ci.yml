@@ -45,3 +45,8 @@ jobs:
           printf 'a.example.com\nstatus.example.com\nevil.com\n' \
             | scope-check -s examples/scope.csv --filter > kept.txt || true
           test "$(cat kept.txt)" = "a.example.com"
+      - name: httpx-style lines with --bounty-only
+        run: |
+          printf 'https://a.example.com [200] [Login]\nhttps://A.example.com:443/ [301]\n203.0.113.9\n' \
+            | scope-check -s examples/scope.csv --filter --bounty-only -q > kept.txt || true
+          test "$(cat kept.txt)" = "https://a.example.com"
