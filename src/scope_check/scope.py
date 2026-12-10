@@ -61,6 +61,21 @@ def _normalise_host(host: str) -> str:
         return host
 
 
+_ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+
+
+def target_from_line(line: str) -> str | None:
+    """The target in one line of recon output, or None for blank and comment lines.
+
+    Tools like httpx print extra columns after the URL (``https://a.example.com [200] [Login]``),
+    sometimes with color codes, so the first whitespace-separated field is the target.
+    """
+    text = _ANSI.sub("", line).strip()
+    if not text or text.startswith("#"):
+        return None
+    return text.split()[0].strip("\"',;")
+
+
 def parse_target(raw: str) -> Target:
     text = raw.strip()
     if not text:
@@ -196,6 +211,13 @@ class Decision:
     target: str
     verdict: Verdict
     asset: Asset | None  # the entry that decided it
+    parsed: Target | None = field(default=None, compare=False, repr=False)
+
+    @property
+    def key(self) -> tuple:
+        """Two targets with the same key are the same place: used to drop duplicates."""
+        t = self.parsed
+        return (self.target,) if t is None else (t.scheme, t.host, t.port, t.path)
 
     @property
     def reason(self) -> str:
@@ -215,11 +237,11 @@ class Scope:
         t = parse_target(raw)
         for rule in self.excluded:
             if rule.matches(t):
-                return Decision(t.raw, Verdict.OUT_OF_SCOPE, rule.asset)
+                return Decision(t.raw, Verdict.OUT_OF_SCOPE, rule.asset, t)
         for rule in self.included:
             if rule.matches(t):
-                return Decision(t.raw, Verdict.IN_SCOPE, rule.asset)
-        return Decision(t.raw, Verdict.NOT_LISTED, None)
+                return Decision(t.raw, Verdict.IN_SCOPE, rule.asset, t)
+        return Decision(t.raw, Verdict.NOT_LISTED, None, t)
 
 
 def _from_assets(assets: list[Asset]) -> Scope:

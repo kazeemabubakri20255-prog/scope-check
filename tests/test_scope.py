@@ -12,6 +12,7 @@ from scope_check.scope import (
     parse_csv,
     parse_target,
     parse_text,
+    target_from_line,
 )
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
@@ -187,3 +188,33 @@ def test_csv_with_byte_order_mark(tmp_path):
     p = tmp_path / "scope.csv"
     p.write_bytes("﻿identifier,asset_type\nexample.com,URL\n".encode())
     assert verdict(load(p), "example.com") is Verdict.IN_SCOPE
+
+
+# ---- recon output
+
+
+@pytest.mark.parametrize(
+    ("line", "target"),
+    [
+        ("https://a.example.com [200] [Login] [nginx]", "https://a.example.com"),
+        ("\x1b[32mhttps://a.example.com\x1b[0m [\x1b[33m200\x1b[0m]", "https://a.example.com"),
+        ("a.example.com", "a.example.com"),
+        ("  a.example.com:8443  ", "a.example.com:8443"),
+        ('"https://a.example.com/x?y=1",', "https://a.example.com/x?y=1"),
+        ("", None),
+        ("   ", None),
+        ("# comment", None),
+    ],
+)
+def test_target_from_line(line, target):
+    assert target_from_line(line) == target
+
+
+def test_same_place_has_the_same_key():
+    s = scope_of("*.example.com")
+    keys = {
+        s.check(t).key
+        for t in ["https://A.example.com/", "https://a.example.com:443/", "https://a.example.com."]
+    }
+    assert len(keys) == 1
+    assert s.check("http://a.example.com/").key != s.check("https://a.example.com/").key

@@ -8,7 +8,7 @@ import sys
 from collections.abc import Iterable, Sequence
 
 from . import __version__
-from .scope import Decision, Scope, ScopeError, Verdict, load
+from .scope import Decision, Scope, ScopeError, Verdict, load, target_from_line
 
 EXIT_ALL_IN = 0
 EXIT_SOME_OUT = 1
@@ -42,9 +42,9 @@ def _targets(args: argparse.Namespace) -> Iterable[str]:
         yield from args.targets
         return
     for line in sys.stdin:
-        line = line.strip()
-        if line and not line.startswith("#"):
-            yield line
+        target = target_from_line(line)
+        if target:
+            yield target
 
 
 def describe(scope: Scope) -> str:
