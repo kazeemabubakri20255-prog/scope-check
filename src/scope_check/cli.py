@@ -32,6 +32,12 @@ def build_parser() -> argparse.ArgumentParser:
     out.add_argument("--filter", action="store_true", help="print only in-scope targets, one per line")
     out.add_argument("--json", action="store_true", help="print decisions as JSON")
     out.add_argument("--list", action="store_true", help="print how the scope file was understood, then exit")
+    p.add_argument(
+        "--bounty-only",
+        action="store_true",
+        help="accept only targets whose scope entry pays a bounty (needs a CSV with eligible_for_bounty)",
+    )
+    p.add_argument("-q", "--quiet", action="store_true", help="don't print the summary line on stderr")
     p.add_argument("--no-color", action="store_true", help="disable colored output")
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     return p
@@ -66,7 +72,7 @@ def describe(scope: Scope) -> str:
     return "\n".join(lines)
 
 
-def _row(d: Decision, color: bool) -> str:
+def _row(d: Decision, color: bool, bounty_only: bool = False) -> str:
     label = f"{d.verdict.value:<12}"
     if color:
         label = f"{_COLORS[d.verdict]}{label}\033[0m"
@@ -79,14 +85,20 @@ def _row(d: Decision, color: bool) -> str:
             bits.append(f"max {d.asset.max_severity}")
         if bits:
             extra = f" [{', '.join(bits)}]"
-    return f"{label} {d.target}  ({d.reason}){extra}"
+    flag = (
+        "  <- no bounty, skipped"
+        if bounty_only and d.verdict is Verdict.IN_SCOPE and not accepted(d, True)
+        else ""
+    )
+    return f"{label} {d.target}  ({d.reason}){extra}{flag}"
 
 
-def _as_json(d: Decision) -> dict:
+def _as_json(d: Decision, bounty_only: bool = False) -> dict:
     asset = d.asset
     return {
         "target": d.target,
         "verdict": d.verdict.value,
+        "accepted": accepted(d, bounty_only),
         "reason": d.reason,
         "entry": None
         if asset is None
@@ -98,6 +110,29 @@ def _as_json(d: Decision) -> dict:
             "instruction": asset.instruction or None,
         },
     }
+
+
+def accepted(d: Decision, bounty_only: bool) -> bool:
+    if d.verdict is not Verdict.IN_SCOPE:
+        return False
+    return not bounty_only or (d.asset is not None and d.asset.bounty is True)
+
+
+def summary(decisions: Sequence[Decision], *, duplicates: int, skipped: int, bounty_only: bool) -> str:
+    counts = {v: sum(d.verdict is v for d in decisions) for v in Verdict}
+    parts = [
+        f"{counts[Verdict.IN_SCOPE]} in scope",
+        f"{counts[Verdict.OUT_OF_SCOPE]} out of scope",
+        f"{counts[Verdict.NOT_LISTED]} not listed",
+    ]
+    if bounty_only:
+        no_bounty = sum(d.verdict is Verdict.IN_SCOPE and not accepted(d, True) for d in decisions)
+        parts.insert(1, f"{no_bounty} of them without a bounty")
+    if duplicates:
+        parts.append(f"{duplicates} duplicate{'s' if duplicates != 1 else ''} skipped")
+    if skipped:
+        parts.append(f"{skipped} unreadable")
+    return ", ".join(parts)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -112,29 +147,43 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(describe(scope))
         return EXIT_ALL_IN
 
+    if args.bounty_only and not scope.knows_bounties:
+        print(
+            "scope error: --bounty-only needs a scope CSV with an eligible_for_bounty column", file=sys.stderr
+        )
+        return EXIT_ERROR
+
     color = not args.no_color and sys.stdout.isatty()
     decisions: list[Decision] = []
-    bad_input = False
+    seen: set[tuple] = set()
+    duplicates = skipped = 0
     for raw in _targets(args):
         try:
             d = scope.check(raw)
         except ValueError as e:
             print(f"skipped: {e}", file=sys.stderr)
-            bad_input = True
+            skipped += 1
             continue
+        if d.key in seen:
+            duplicates += 1
+            continue
+        seen.add(d.key)
         decisions.append(d)
         if args.filter:
-            if d.verdict is Verdict.IN_SCOPE:
+            if accepted(d, args.bounty_only):
                 print(d.target, flush=True)
         elif not args.json:
-            print(_row(d, color), flush=True)
+            print(_row(d, color, args.bounty_only), flush=True)
 
     if args.json:
-        print(json.dumps([_as_json(d) for d in decisions], indent=2))
+        print(json.dumps([_as_json(d, args.bounty_only) for d in decisions], indent=2))
     if not decisions:
         print("no targets to check", file=sys.stderr)
         return EXIT_ERROR
-    if bad_input or any(d.verdict is not Verdict.IN_SCOPE for d in decisions):
+    if not args.quiet:
+        line = summary(decisions, duplicates=duplicates, skipped=skipped, bounty_only=args.bounty_only)
+        print(line, file=sys.stderr)
+    if skipped or not all(accepted(d, args.bounty_only) for d in decisions):
         return EXIT_SOME_OUT
     return EXIT_ALL_IN
 

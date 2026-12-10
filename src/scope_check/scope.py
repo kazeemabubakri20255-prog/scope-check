@@ -233,6 +233,11 @@ class Scope:
     excluded: list[Rule]
     unsupported: list[Asset]  # listed by the program, but not something a URL can match
 
+    @property
+    def knows_bounties(self) -> bool:
+        """True if any in-scope entry says whether it pays a bounty."""
+        return any(r.asset.bounty is not None for r in self.included)
+
     def check(self, raw: str) -> Decision:
         t = parse_target(raw)
         for rule in self.excluded:
