@@ -40,6 +40,7 @@ pip install .
 scope-check -s scope.csv TARGET [TARGET ...]   # check targets
 cat hosts.txt | scope-check -s scope.csv        # or one per line on stdin
 cat hosts.txt | scope-check -s scope.csv --filter > in-scope.txt
+httpx -l hosts.txt | scope-check -s scope.csv --filter --bounty-only
 scope-check -s scope.csv --list                 # show how the scope file was read
 ```
 
@@ -47,11 +48,28 @@ scope-check -s scope.csv --list                 # show how the scope file was re
 | --- | --- |
 | `-s, --scope FILE` | Scope file (required). A `.csv` file or one whose first line names an `identifier` column is read as CSV; anything else as a plain list. |
 | `--filter` | Print only in-scope targets, one per line, for piping into other tools. |
+| `--bounty-only` | Accept only targets whose scope entry is eligible for a bounty. Needs a CSV with `eligible_for_bounty`. |
+| `-q, --quiet` | Don't print the summary line. |
 | `--json` | Print every decision, with the matching entry's bounty eligibility, max severity and instructions. |
 | `--list` | Print the in-scope, out-of-scope and unmatched entries, then exit. |
 | `--no-color` | Plain output. |
 
-Exit codes: `0` every target is in scope, `1` at least one is not (or couldn't be parsed), `2` error.
+Exit codes: `0` every target is accepted, `1` at least one is not (or couldn't be parsed), `2` error.
+
+### Recon output
+
+Targets on stdin can come straight from other tools. Only the first field of each line is used, so
+lines like `https://a.example.com [200] [Login]` from httpx work as they are, and color codes, quotes
+and trailing commas are ignored. Blank lines and lines starting with `#` are skipped.
+
+The same place is checked once, however it's written: `https://A.example.com`, `https://a.example.com:443/`
+and `https://a.example.com.` are one target. `http://` and `https://` count as different targets.
+
+A summary goes to stderr, so it never mixes with `--filter` or `--json` output:
+
+```text
+2 in scope, 1 of them without a bounty, 2 out of scope, 1 not listed, 1 duplicate skipped
+```
 
 ### Scope files
 
