@@ -3,6 +3,14 @@
 All notable changes to scope-check. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [semantic versioning](https://semver.org/).
 
+## 0.2.1 - 2026-12-19
+
+### Added
+
+- A not-listed target that is the apex of an in-scope wildcard (`example.com` when only
+  `*.example.com` is listed) now explains why, and says to ask the program before testing it.
+  `--json` output has a matching `hint` field.
+
 ## 0.2.0 - 2026-12-10
 
 ### Added

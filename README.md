@@ -96,7 +96,9 @@ The rules are conservative on purpose. When in doubt, a target is not in scope.
 - **Out-of-scope entries win.** If a target matches both, it's out of scope, whatever order the
   entries are in.
 - **`*.example.com` covers subdomains at any depth, not `example.com` itself.** Programs differ on
-  whether a wildcard includes the apex, so the apex must be listed on its own. A `*` inside a label,
+  whether a wildcard includes the apex, so the apex must be listed on its own. When it isn't,
+  the result says so: `not-listed example.com (matches no scope entry; *.example.com covers
+  subdomains only, not the apex example.com; ask the program before testing it)`. A `*` inside a label,
   as in `api-*.example.com`, matches within that one label.
 - **Hosts match exactly**, after lowercasing, removing a trailing dot and converting international
   names to their `xn--` form. `example.com.evil.net` and `evilexample.com` don't match `example.com`.
