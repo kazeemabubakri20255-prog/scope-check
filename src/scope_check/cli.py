@@ -100,6 +100,7 @@ def _as_json(d: Decision, bounty_only: bool = False) -> dict:
         "verdict": d.verdict.value,
         "accepted": accepted(d, bounty_only),
         "reason": d.reason,
+        "hint": d.hint or None,
         "entry": None
         if asset is None
         else {

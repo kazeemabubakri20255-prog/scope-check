@@ -218,3 +218,23 @@ def test_same_place_has_the_same_key():
     }
     assert len(keys) == 1
     assert s.check("http://a.example.com/").key != s.check("https://a.example.com/").key
+
+
+def test_apex_of_a_wildcard_gets_a_hint():
+    scope = _from_assets([Asset("*.example.com", "WILDCARD", True)])
+    d = scope.check("https://example.com/login")
+    assert d.verdict is Verdict.NOT_LISTED
+    assert "not the apex example.com" in d.reason
+
+
+def test_no_apex_hint_for_unrelated_or_deeper_targets():
+    scope = _from_assets([Asset("*.example.com", "WILDCARD", True)])
+    assert scope.check("other.org").hint == ""
+    assert scope.check("a.b.example.com").verdict is Verdict.IN_SCOPE
+    assert scope.check("a.b.example.com").hint == ""
+
+
+def test_no_apex_hint_when_the_apex_is_excluded():
+    scope = _from_assets([Asset("*.example.com", "WILDCARD", True), Asset("example.com", "URL", False)])
+    d = scope.check("example.com")
+    assert d.verdict is Verdict.OUT_OF_SCOPE and d.hint == ""

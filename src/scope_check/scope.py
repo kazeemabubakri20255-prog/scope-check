@@ -212,6 +212,7 @@ class Decision:
     verdict: Verdict
     asset: Asset | None  # the entry that decided it
     parsed: Target | None = field(default=None, compare=False, repr=False)
+    hint: str = ""  # extra advice for a not-listed target, e.g. a wildcard that skips the apex
 
     @property
     def key(self) -> tuple:
@@ -222,7 +223,7 @@ class Decision:
     @property
     def reason(self) -> str:
         if self.asset is None:
-            return "matches no scope entry"
+            return "matches no scope entry" + (f"; {self.hint}" if self.hint else "")
         side = "out-of-scope entry" if self.verdict is Verdict.OUT_OF_SCOPE else "in-scope entry"
         return f"{side} {self.asset.identifier}"
 
@@ -246,7 +247,17 @@ class Scope:
         for rule in self.included:
             if rule.matches(t):
                 return Decision(t.raw, Verdict.IN_SCOPE, rule.asset, t)
-        return Decision(t.raw, Verdict.NOT_LISTED, None, t)
+        return Decision(t.raw, Verdict.NOT_LISTED, None, t, hint=self._apex_hint(t))
+
+    def _apex_hint(self, t: Target) -> str:
+        """Hunters often assume *.example.com covers example.com. It doesn't here, so say why."""
+        for rule in self.included:
+            if rule.kind == "wildcard" and rule.host == f"*.{t.host}":
+                return (
+                    f"{rule.host} covers subdomains only, not the apex {t.host}; "
+                    "ask the program before testing it"
+                )
+        return ""
 
 
 def _from_assets(assets: list[Asset]) -> Scope:

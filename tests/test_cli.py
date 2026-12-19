@@ -50,6 +50,7 @@ def test_json_output(capsys):
         "verdict": "not-listed",
         "accepted": False,
         "reason": "matches no scope entry",
+        "hint": None,
         "entry": None,
     }
 
